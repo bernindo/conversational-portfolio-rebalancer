@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="A deterministic, explainable portfolio rebalancing demo for wealth-management workflows." />
+  <title>Portfolio Rebalancing Tool</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css?v=2" />
+</head>
+<body>
+  <div class="app-shell">
+    <main id="workspace">
+      <header class="topbar">
+        <div class="title-block">
+          <div class="eyebrow">PORTFOLIO REBALANCING TOOL</div>
+          <h1>Turn an investment mandate into a reviewable trade proposal.</h1>
+          <p class="topbar-copy">Describe the portfolio limits in plain language. The tool translates them into proposed trades, then shows the impact, tax estimates and compliance checks before any action is taken.</p>
+        </div>
+        <div class="header-actions">
+          <button class="btn secondary" id="openDataBtn">Review source data</button>
+          <button class="btn secondary" id="exportBtn">Download proposal</button>
+        </div>
+      </header>
+
+      <section class="notice" role="note">
+        <strong>Demo environment.</strong> Prices use the market snapshot dated 27 November 2026. Holdings, tax lots and model assumptions are synthetic. This tool does not place orders or provide investment advice.
+      </section>
+
+      <section class="summary-grid" aria-label="Portfolio summary">
+        <article class="metric-card"><div class="metric-label">Current portfolio value</div><div class="metric-value" id="portfolioValue">—</div><div class="metric-meta">25 positions · USD</div></article>
+        <article class="metric-card"><div class="metric-label">Expected return after trades</div><div class="metric-value" id="expectedReturn">—</div><div class="metric-meta"><span id="returnDelta" class="positive">—</span> compared with today</div></article>
+        <article class="metric-card"><div class="metric-label">Volatility after trades</div><div class="metric-value" id="volatility">—</div><div class="metric-meta"><span id="volDelta">—</span> compared with today</div></article>
+        <article class="metric-card accent"><div class="metric-label">Constraint status</div><div class="metric-value status-value"><span class="status-dot"></span><span id="constraintStatus">—</span></div><div class="metric-meta" id="constraintMeta">Run an analysis</div></article>
+      </section>
+
+      <section class="composer-card">
+        <div class="composer-head">
+          <div><span class="section-kicker">STEP 1 · SET THE MANDATE</span><h2>Describe the outcome and limits</h2><p class="section-copy">Include targets such as sector exposure, portfolio beta, maximum position size, turnover and holdings that must not be sold.</p></div>
+          <button class="text-button" id="resetPromptBtn">Restore example</button>
+        </div>
+        <label class="field-label" for="objectiveInput">Investment mandate</label>
+        <textarea id="objectiveInput" rows="3">Reduce Technology to at most 25%, keep portfolio beta at or below 0.95, cap every position at 8%, limit turnover to 12%, minimize realized gains, and do not sell NVDA.</textarea>
+        <div class="suggestion-row"><span>Quick examples</span><div class="suggestions" aria-label="Example objectives">
+          <button data-prompt="Reduce Technology to at most 25% and keep portfolio beta below 1.00 while minimizing turnover.">Lower tech risk</button>
+          <button data-prompt="Cap every position at 7%, increase Quality exposure, and keep turnover below 10%.">Improve quality</button>
+          <button data-prompt="Keep beta below 0.90, do not sell AAPL, and limit turnover to 8%.">Defensive shift</button>
+        </div></div>
+        <div class="composer-footer">
+          <div class="input-summary"><span><strong>Benchmark</strong> SPY</span><span><strong>Orders</strong> Whole shares</span><span><strong>Tax lots</strong> FIFO estimate</span></div>
+          <button class="btn primary" id="runBtn"><span id="runBtnText">Build proposal</span></button>
+        </div>
+      </section>
+
+      <section class="results" id="results" aria-live="polite">
+        <div class="results-head">
+          <div><span class="section-kicker">STEP 2 · REVIEW THE OUTPUT</span><h2>Check the proposal before any action</h2><p class="section-copy">Confirm every trade, constraint and estimate. No order is sent from this page.</p></div>
+          <div class="proposal-id" id="proposalId">PROPOSAL —</div>
+        </div>
+
+        <div id="infeasibleBanner" class="infeasible hidden"></div>
+
+        <div class="content-grid">
+          <article class="panel trades-panel">
+            <div class="panel-head"><div><h3>Proposed trades</h3><p>Whole-share orders generated from the mandate.</p></div><span id="tradeCount">0 orders</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Security</th><th>Action</th><th>Shares</th><th>Notional</th><th>Δ Portfolio</th><th>Why</th></tr></thead>
+                <tbody id="tradesBody"></tbody>
+              </table>
+            </div>
+          </article>
+
+          <article class="panel compliance-panel">
+            <div class="panel-head"><div><h3>Checks against the mandate</h3><p>Each requirement is tested independently.</p></div><span id="complianceScore">—</span></div>
+            <div id="complianceList" class="compliance-list"></div>
+          </article>
+        </div>
+
+        <div class="content-grid equal">
+          <article class="panel">
+            <div class="panel-head"><div><h3>Portfolio impact</h3><p>Current portfolio compared with the proposal.</p></div><span>Before → after</span></div>
+            <div id="metricsCompare" class="metrics-compare"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Sector allocation</h3><p>How exposure changes across sectors.</p></div><span>Before → after</span></div>
+            <div id="sectorChart" class="sector-chart"></div>
+          </article>
+        </div>
+
+        <div class="content-grid equal">
+          <article class="panel">
+            <div class="panel-head"><div><h3>Factor exposure</h3><p>Standardized model score after the proposal.</p></div><span>Post-trade</span></div>
+            <div id="factorChart" class="factor-chart"></div>
+          </article>
+          <article class="panel">
+            <div class="panel-head"><div><h3>Explanation for the client</h3><p>A plain-language summary of the proposal.</p></div><span>Draft</span></div>
+            <p id="clientRationale" class="rationale"></p>
+            <div id="executionNotes" class="execution-notes"></div>
+          </article>
+        </div>
+      </section>
+
+      <details class="method-note">
+        <summary>How the calculations work</summary>
+        <p>Expected returns, volatility, factor scores and 90-day correlation estimates are illustrative model inputs, not forecasts. Portfolio volatility uses a covariance matrix. Tracking error combines sector-active weights and name-specific residual risk. Tax lots use FIFO. Results are for demonstration only and are not investment advice.</p>
+      </details>
+    </main>
+  </div>
+
+  <dialog id="dataDialog">
+    <div class="dialog-head"><div><span class="section-kicker">SOURCE DATA</span><h2>Review or replace the dataset</h2><p class="section-copy">Changes apply only to this local demo.</p></div><button class="icon-button" id="closeDataBtn" aria-label="Close">×</button></div>
+    <div class="tabs" role="tablist">
+      <button class="tab active" data-tab="portfolio">Portfolio state</button>
+      <button class="tab" data-tab="market">Market data</button>
+      <button class="tab" data-tab="output">Latest output</button>
+    </div>
+    <label class="sr-only" for="jsonEditor">JSON data</label>
+    <textarea id="jsonEditor" spellcheck="false"></textarea>
+    <div class="dialog-footer"><span id="jsonStatus">Valid JSON</span><button class="btn secondary" id="downloadInputBtn">Download</button><button class="btn primary" id="applyJsonBtn">Apply JSON</button></div>
+  </dialog>
+
+  <script src="data.js"></script>
+  <script src="app.js?v=2"></script>
+</body>
+</html>
